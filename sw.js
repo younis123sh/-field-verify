@@ -1,13 +1,13 @@
-const CACHE_NAME = 'field-verify-v1.0';
+const CACHE_NAME = 'field-verify-v1.1';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png',
-  './icons/favicon.png'
+  './192.png',
+  './512.png',
+  './imaskable-512.png',
+  './apple-touch-icon.png',
+  './favicon.png'
 ];
 
 self.addEventListener('install', (event) => {
