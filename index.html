@@ -1,0 +1,1950 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="تطبيق التحقق الميداني - إدارة كشوفات المستفيدين أوفلاين وتوثيق الصور وتصدير ملفات Excel منفصلة">
+  <title>تطبيق التحقق الميداني</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icons/favicon.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-light: #ccfbf1;
+      --primary-soft: #f0fdfa;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warning: #d97706;
+      --success: #059669;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: Arial, "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      direction: rtl;
+      min-height: 100vh;
+    }
+    button, input, select, textarea { font-family: inherit; }
+    .hidden { display: none !important; }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff;
+      padding: 12px 16px;
+      box-shadow: 0 2px 12px rgba(15, 118, 110, 0.25);
+    }
+    .header-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand img {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: #fff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.2; }
+    .brand small { display: block; font-size: 12px; opacity: 0.9; }
+    .header-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* Buttons */
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-white { background: rgba(255,255,255,0.16); color: #fff; border-color: rgba(255,255,255,0.25); }
+    .btn-white:hover { background: rgba(255,255,255,0.26); }
+    .btn-outline { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-outline:hover { background: #f8fafc; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger-outline { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+
+    /* Main Container */
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px;
+      padding-bottom: 40px;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid #e2e8f0;
+      margin-bottom: 14px;
+    }
+    .project-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+    }
+    .project-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: var(--shadow);
+    }
+    .project-card h3 { margin: 0; font-size: 16px; color: var(--primary-dark); }
+    .project-meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    /* Hero Empty */
+    .empty-hero {
+      text-align: center;
+      padding: 36px 20px;
+      background: #fff;
+      border-radius: 16px;
+      border: 2px dashed #cbd5e1;
+    }
+    .empty-hero h2 { margin: 10px 0 6px; font-size: 20px; }
+    .empty-hero p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+
+    /* Toolbar */
+    .toolbar { display: flex; flex-direction: column; gap: 10px; }
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .search-box {
+      position: relative;
+      flex: 1;
+      min-width: 220px;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 11px 14px 11px 38px;
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      font-size: 15px;
+      background: #fff;
+      outline: none;
+    }
+    .search-box input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(15,118,110,0.12); }
+    .search-clear {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: #e2e8f0;
+      color: #334155;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    /* Filter tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .tab-count {
+      background: rgba(15,23,42,0.08);
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .tab-btn.active .tab-count { background: rgba(255,255,255,0.22); color: #fff; }
+
+    /* Status Filter Chips */
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .chip.active { outline: 2px solid var(--primary); outline-offset: 1px; background: #fff; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+    /* Beneficiary List */
+    .rows-list { display: flex; flex-direction: column; gap: 8px; }
+    .row-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .row-card:hover { border-color: var(--primary); box-shadow: 0 3px 10px rgba(15,118,110,0.08); }
+    .row-card.modified { border-right: 4px solid var(--primary); }
+    .row-main { min-width: 0; flex: 1; }
+    .row-title { font-size: 15px; font-weight: 700; margin-bottom: 3px; word-break: break-word; }
+    .row-sub { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
+    .row-note {
+      font-size: 12px;
+      color: #0f766e;
+      background: var(--primary-soft);
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-top: 5px;
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
+    .photo-pill { font-size: 12px; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 999px; padding: 2px 8px; font-weight: 700; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .modal {
+      background: #fff;
+      width: 100%;
+      max-width: 620px;
+      max-height: 92vh;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.28);
+    }
+    .modal-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #f8fafc;
+    }
+    .modal-header h2 { margin: 0; font-size: 17px; }
+    .modal-close {
+      border: none;
+      background: #e2e8f0;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .modal-body { padding: 16px; overflow-y: auto; flex: 1; }
+    .modal-footer {
+      padding: 12px 16px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: #f8fafc;
+    }
+
+    /* Form Controls */
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 5px; color: #334155; }
+    .field input[type="text"],
+    .field input[type="password"],
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      background: #fff;
+    }
+    .field textarea { min-height: 90px; resize: vertical; }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+
+    /* Modal inner tabs */
+    .m-tabs { display: flex; gap: 6px; border-bottom: 1px solid #e2e8f0; margin-bottom: 14px; padding-bottom: 8px; flex-wrap: wrap; }
+    .m-tab {
+      border: none;
+      background: #f1f5f9;
+      color: #334155;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .m-tab.active { background: var(--primary); color: #fff; }
+
+    /* Status Selector Grid */
+    .status-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 8px; }
+    .status-choice {
+      border: 2px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      justify-content: center;
+    }
+    .status-choice.selected { border-color: var(--primary); background: var(--primary-soft); }
+
+    /* Photos Grid */
+    .photo-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .photos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .photo-box {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+    }
+    .photo-box img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; display: block; }
+    .photo-del {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(220, 38, 38, 0.92);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    /* Info Grid */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 8px;
+      background: #f8fafc;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 14px;
+    }
+    .info-item small { display: block; color: var(--muted); font-size: 11px; }
+    .info-item span { font-size: 13px; font-weight: 700; word-break: break-word; }
+
+    /* Status Manager */
+    .status-edit-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .status-edit-row input[type="color"] { width: 42px; height: 38px; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: #fff; }
+    .status-edit-row input[type="text"] { flex: 1; }
+
+    /* Export Result Box */
+    .export-links {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .export-links a {
+      color: #0f766e;
+      font-weight: 700;
+      text-decoration: underline;
+      word-break: break-all;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.92);
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .lightbox img { max-width: 100%; max-height: 90vh; border-radius: 8px; }
+    .lightbox-close {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      background: #fff;
+      color: #0f172a;
+      border: none;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      font-size: 22px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 300;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    /* PIN Lock Screen */
+    .pin-screen {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, #0f766e, #0f172a);
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: #fff;
+    }
+    .pin-card {
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 18px;
+      padding: 26px 22px;
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+    }
+    .pin-card img { width: 64px; height: 64px; border-radius: 14px; margin-bottom: 10px; }
+    .pin-card input {
+      width: 100%;
+      text-align: center;
+      font-size: 24px;
+      letter-spacing: 8px;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      margin: 14px 0;
+    }
+    .offline-tag {
+      font-size: 11px;
+      background: rgba(255,255,255,0.18);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- PIN Lock Screen -->
+  <div id="pinScreen" class="pin-screen hidden">
+    <div class="pin-card">
+      <img src="./icons/icon-192.png" alt="تطبيق التحقق الميداني">
+      <h2 style="margin:0 0 6px;">تطبيق التحقق الميداني</h2>
+      <p style="margin:0; font-size:13px; opacity:0.88;">أدخل رمز القفل لفتح الكشوفات المحلية</p>
+      <input type="password" id="pinUnlockInput" inputmode="numeric" maxlength="6" placeholder="••••">
+      <button class="btn btn-primary" style="width:100%; background:#10b981;" onclick="unlockPin()">دخول</button>
+      <p id="pinError" style="color:#fecaca; font-size:13px; margin-top:10px;" class="hidden">رمز القفل غير صحيح</p>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <img src="./icons/icon-192.png" alt="شعار">
+        <div>
+          <h1>تطبيق التحقق الميداني <span id="netStatus" class="offline-tag">محلي</span></h1>
+          <small id="headerSub">حفظ محلي آمن بدون رفع بيانات (Offline)</small>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="backHomeBtn" class="btn btn-white btn-sm hidden" onclick="goHome()">← المشاريع</button>
+        <button class="btn btn-white btn-sm" onclick="openSettingsModal()">🔒 الإعدادات</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Home View: Projects List -->
+    <section id="homeView">
+      <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2 style="margin:0; font-size:18px;">المشاريع والكشوفات</h2>
+          <small style="color:var(--muted);">ارفع ملف Excel الأصلي أو جرّب بكشف نموذج جاهز</small>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="openImportModal()">➕ استيراد ملف Excel</button>
+          <button class="btn btn-outline" onclick="createDemoProject()">🧪 تجربة بنموذج جاهز</button>
+        </div>
+      </div>
+
+      <div id="projectsContainer"></div>
+    </section>
+
+    <!-- Project View -->
+    <section id="projectView" class="hidden">
+      <div class="card toolbar">
+        <div class="toolbar-row">
+          <div>
+            <h2 id="activeProjectTitle" style="margin:0; font-size:18px; color:var(--primary-dark);"></h2>
+            <small id="activeProjectMeta" style="color:var(--muted);"></small>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" onclick="openStatusModal()">🎨 إدارة الحالات</button>
+            <button class="btn btn-success btn-sm" onclick="openExportModal()">📤 تصدير Excel</button>
+          </div>
+        </div>
+
+        <div class="toolbar-row">
+          <div class="search-box">
+            <input type="text" id="searchInput" placeholder="ابحث بالاسم، رقم الهوية، الهاتف، أو أي عمود..." oninput="onSearchInput()">
+            <button id="searchClearBtn" class="search-clear hidden" onclick="clearSearch()">×</button>
+          </div>
+        </div>
+
+        <!-- Primary Filter Tabs -->
+        <div class="tabs" id="mainTabs">
+          <button class="tab-btn active" data-filter="all" onclick="setMainFilter('all')">
+            الكل <span class="tab-count" id="cntAll">0</span>
+          </button>
+          <button class="tab-btn" data-filter="modified" onclick="setMainFilter('modified')">
+            المعدّل <span class="tab-count" id="cntModified">0</span>
+          </button>
+          <button class="tab-btn" data-filter="remaining" onclick="setMainFilter('remaining')">
+            المتبقي <span class="tab-count" id="cntRemaining">0</span>
+          </button>
+        </div>
+
+        <!-- Status Pills -->
+        <div class="chips" id="statusFilterChips"></div>
+      </div>
+
+      <div id="rowsList" class="rows-list"></div>
+      <div id="rowsEmpty" class="empty-hero hidden" style="margin-top:12px;">
+        <p style="margin:0;">لا توجد نتائج مطابقة للبحث أو الفلتر الحالي.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Import Modal -->
+  <div id="importModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>استيراد كشف Excel جديد</h2>
+        <button class="modal-close" onclick="closeModal('importModal')">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="importStep1">
+          <div class="field">
+            <label>اختر ملف الإكسل (.xlsx)</label>
+            <input type="file" id="excelFileInput" accept=".xlsx" onchange="handleFileSelected(event)">
+          </div>
+          <p style="font-size:13px; color:var(--muted); margin:8px 0 0;">
+            يتم حفظ نسخة من الملف الأصلي محلياً داخل جهازك للمحافظة على التنسيق والألوان والحدود عند التصدير.
+          </p>
+        </div>
+
+        <div id="importStep2" class="hidden">
+          <div class="field">
+            <label>اسم المشروع</label>
+            <input type="text" id="impProjectName" placeholder="مثال: كشف توزيع المساعدات - الدفعة 1">
+          </div>
+          <div class="field">
+            <label>اسم الموظف / المهندس (اختياري للتوثيق)</label>
+            <input type="text" id="impEmployeeName" placeholder="مثال: م. يونس">
+          </div>
+          <div class="field">
+            <label>ورقة العمل (Sheet)</label>
+            <select id="impSheetSelect" onchange="parseSelectedSheet()"></select>
+          </div>
+          <div class="field">
+            <label>رقم صف العناوين (Header Row)</label>
+            <input type="text" id="impHeaderRow" inputmode="numeric" value="1" onchange="parseSelectedSheet()">
+          </div>
+          <div class="field">
+            <label>عمود الاسم / المعرّف الرئيسي (للعرض السريع وملف الصور)</label>
+            <select id="impNameCol"></select>
+          </div>
+          <div class="field">
+            <label>عمود الحالة</label>
+            <select id="impStatusCol"></select>
+          </div>
+          <div class="field">
+            <label>عمود الملاحظات</label>
+            <select id="impNotesCol"></select>
+          </div>
+          <div id="importPreview" style="font-size:12px; color:var(--muted); background:#f8fafc; padding:10px; border-radius:10px; border:1px solid #e2e8f0;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('importModal')">إلغاء</button>
+        <button id="impConfirmBtn" class="btn btn-primary hidden" onclick="confirmImportProject()">إنشاء المشروع</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Beneficiary Edit Modal -->
+  <div id="rowModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="rowModalTitle">بيانات المستفيد</h2>
+        <button class="modal-close" onclick="closeModal('rowModal')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="m-tabs">
+          <button class="m-tab active" data-mtab="status" onclick="switchRowTab('status')">المتابعة والحالة</button>
+          <button class="m-tab" data-mtab="edit" onclick="switchRowTab('edit')">تعديل البيانات</button>
+          <button class="m-tab" data-mtab="photos" onclick="switchRowTab('photos')">الصور (<span id="rowPhotosCount">0</span> / 6)</button>
+        </div>
+
+        <!-- Tab: Status & Notes -->
+        <div id="mTabStatus">
+          <div class="info-grid" id="rowInfoSummary"></div>
+          <div class="field">
+            <label>الحالة</label>
+            <div class="status-grid" id="rowStatusChoices"></div>
+          </div>
+          <div class="field">
+            <label>ملاحظة نصية</label>
+            <textarea id="rowNoteInput" placeholder="اكتب ملاحظة التحقق الميداني هنا..."></textarea>
+          </div>
+          <div id="rowUpdatedMeta" style="font-size:12px; color:var(--muted);"></div>
+        </div>
+
+        <!-- Tab: Edit Original Data -->
+        <div id="mTabEdit" class="hidden">
+          <p style="font-size:13px; color:var(--muted); margin-top:0;">أي تعديل هنا سيُكتب مباشرة في نفس الخلية داخل ملف الإكسل الأصلي عند التصدير.</p>
+          <div id="rowEditFields"></div>
+        </div>
+
+        <!-- Tab: Photos (max 6) -->
+        <div id="mTabPhotos" class="hidden">
+          <div class="photo-actions">
+            <button class="btn btn-primary btn-sm" id="btnTakePhoto" onclick="document.getElementById('cameraInput').click()">📷 تصوير بالكاميرا</button>
+            <button class="btn btn-outline btn-sm" id="btnPickPhoto" onclick="document.getElementById('galleryInput').click()">🖼️ اختيار من المعرض</button>
+            <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoFiles(event)">
+            <input type="file" id="galleryInput" accept="image/*" multiple class="hidden" onchange="handlePhotoFiles(event)">
+          </div>
+          <p style="font-size:12px; color:var(--muted); margin:0 0 10px;">الحد الأقصى 6 صور لكل مستفيد (تُضغط تلقائياً للحفاظ على سرعة التطبيق).</p>
+          <div class="photos-grid" id="rowPhotosGrid"></div>
+          <div id="rowPhotosEmpty" style="text-align:center; padding:24px; color:var(--muted); font-size:13px; background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1;">
+            لا توجد صور مرفقة لهذا المستفيد حتى الآن.
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('rowModal')">إغلاق</button>
+        <button class="btn btn-danger-outline" onclick="clearCurrentRowUpdate()">مسح التعديل</button>
+        <button class="btn btn-primary" onclick="saveCurrentRow()">حفظ التعديلات</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status Manager Modal -->
+  <div id="statusModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>إدارة حالات المتابعة للمشروع</h2>
+        <button class="modal-close" onclick="closeModal('statusModal')">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="statusEditorList"></div>
+        <button class="btn btn-outline btn-sm" style="margin-top:6px;" onclick="addStatusEditorRow()">➕ إضافة حالة جديدة</button>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('statusModal')">إلغاء</button>
+        <button class="btn btn-primary" onclick="saveStatusEditor()">حفظ الحالات</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div id="exportModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>تصدير ملفات Excel</h2>
+        <button class="modal-close" onclick="closeModal('exportModal')">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="exportStats" style="background:var(--primary-soft); border:1px solid var(--primary-light); padding:10px 12px; border-radius:10px; font-size:13px; margin-bottom:12px;"></div>
+
+        <div class="field">
+          <label>اسم الموظف / المهندس للتوثيق</label>
+          <input type="text" id="expEmployeeName" placeholder="يُضاف في عمود اسم الموظف (اختياري)">
+        </div>
+
+        <label class="checkbox-row"><input type="checkbox" id="expAddDate" checked> إضافة عمود «تاريخ التعديل» في نهاية ملف البيانات</label>
+        <label class="checkbox-row"><input type="checkbox" id="expAddEmp" checked> إضافة عمود «اسم الموظف» في نهاية ملف البيانات</label>
+        <label class="checkbox-row"><input type="checkbox" id="expAddPhotoCount" checked> إضافة عمود «عدد الصور» في نهاية ملف البيانات</label>
+
+        <div style="display:flex; flex-direction:column; gap:8px; margin-top:14px;">
+          <button class="btn btn-primary" onclick="exportFiles('data')">📄 تصدير ملف البيانات فقط (بدون صور)</button>
+          <button class="btn btn-success" onclick="exportFiles('photos')">🖼️ تصدير ملف صور التحقق فقط</button>
+          <button class="btn btn-outline" onclick="exportFiles('both')">📦 تصدير الملفين معاً (منفصلين)</button>
+        </div>
+
+        <div id="exportResultArea" class="hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('exportModal')">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>الإعدادات والخصوصية</h2>
+        <button class="modal-close" onclick="closeModal('settingsModal')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label>رمز القفل المحلي (PIN) - اتركه فارغاً لإلغاء القفل</label>
+          <input type="password" id="pinSettingInput" inputmode="numeric" maxlength="6" placeholder="4 إلى 6 أرقام">
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="savePinSetting()">حفظ رمز القفل</button>
+        <hr style="border:none; border-top:1px solid #e2e8f0; margin:16px 0;">
+        <p style="font-size:13px; color:var(--muted); margin:0 0 8px;">إزالة جميع المشاريع والكشوفات والصور من هذا الجهاز نهائياً:</p>
+        <button class="btn btn-danger-outline btn-sm" onclick="wipeAllData()">🗑️ تفريغ الذاكرة وحذف كل البيانات</button>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('settingsModal')">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox -->
+  <div id="lightbox" class="lightbox hidden" onclick="closeLightbox()">
+    <button class="lightbox-close" onclick="closeLightbox()">×</button>
+    <img id="lightboxImg" src="" alt="معاينة الصورة" onclick="event.stopPropagation()">
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+<script>
+// ================= State & Constants =================
+const DB_NAME = 'FieldVerificationDB_v1';
+const DB_VERSION = 1;
+const STORE_PROJECTS = 'projects';
+const MAX_PHOTOS = 6;
+const DEFAULT_STATUSES = [
+  { id: 'done', label: 'نفذ', color: '#10b981' },
+  { id: 'not_done', label: 'لم ينفذ', color: '#ef4444' },
+  { id: 'in_progress', label: 'بدأ التنفيذ', color: '#f59e0b' },
+  { id: 'other', label: 'أخرى', color: '#6366f1' }
+];
+
+let db = null;
+let projects = [];
+let activeProject = null;
+let mainFilter = 'all'; // all | modified | remaining
+let statusFilter = '';  // status label or ''
+let searchTerm = '';
+
+// Import temp state
+let importTempBuffer = null;
+let importTempWorkbook = null;
+let importTempFileName = '';
+let importTempColumns = [];
+let importTempRows = [];
+
+// Active row edit state
+let activeRowIdx = -1;
+let activeRowDraft = null;
+let activeExportUrls = [];
+
+// ================= IndexedDB =================
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const database = e.target.result;
+      if (!database.objectStoreNames.contains(STORE_PROJECTS)) {
+        database.createObjectStore(STORE_PROJECTS, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function dbGetAllProjects() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_PROJECTS, 'readonly');
+    const req = tx.objectStore(STORE_PROJECTS).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbSaveProject(proj) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_PROJECTS, 'readwrite');
+    tx.objectStore(STORE_PROJECTS).put(proj);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function dbDeleteProject(id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_PROJECTS, 'readwrite');
+    tx.objectStore(STORE_PROJECTS).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function dbClearAll() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_PROJECTS, 'readwrite');
+    tx.objectStore(STORE_PROJECTS).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// ================= Helpers =================
+function normalizeArabic(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .toLowerCase()
+    .replace(/[ً-ٰٟـ]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function cellToText(val) {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'object') {
+    if (val.text !== undefined) return String(val.text);
+    if (val.result !== undefined) return String(val.result);
+    if (Array.isArray(val.richText)) return val.richText.map(t => t.text).join('');
+    if (val instanceof Date) return val.toISOString().slice(0, 10);
+    return JSON.stringify(val);
+  }
+  return String(val);
+}
+
+function colNumberToLetter(num) {
+  let s = '';
+  while (num > 0) {
+    const mod = (num - 1) % 26;
+    s = String.fromCharCode(65 + mod) + s;
+    num = Math.floor((num - 1) / 26);
+  }
+  return s;
+}
+
+function showToast(msg, ms = 3200) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.add('hidden'), ms);
+}
+
+function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+function ensureExcelJS() {
+  if (typeof ExcelJS === 'undefined') {
+    showToast('تعذر تحميل مكتبة ExcelJS. يرجى الاتصال بالإنترنت لمرة واحدة لتخزينها أوفلاين.', 5000);
+    return false;
+  }
+  return true;
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, m => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[m]));
+}
+
+function formatDateNow() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function dateFileStamp() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+
+function sanitizeFileName(name) {
+  return (name || 'كشف').replace(/[\/:*?"<>|]/g, '_').trim();
+}
+
+function isRowModified(proj, row) {
+  const upd = proj.updates && proj.updates[row.excelRow];
+  if (!upd) return false;
+  const hasStatus = !!(upd.status && upd.status.trim());
+  const hasNote = !!(upd.note && upd.note.trim());
+  const hasEdits = !!(upd.edits && Object.keys(upd.edits).length > 0);
+  const hasPhotos = !!(upd.photos && upd.photos.length > 0);
+  return hasStatus || hasNote || hasEdits || hasPhotos;
+}
+
+function getEffectiveValue(proj, row, colNumber) {
+  const upd = proj.updates && proj.updates[row.excelRow];
+  if (upd && upd.edits && upd.edits[colNumber] !== undefined) {
+    return upd.edits[colNumber];
+  }
+  return row.values[colNumber] ?? '';
+}
+
+function getStatusColor(proj, label) {
+  const found = (proj.statuses || []).find(s => s.label === label);
+  return found ? found.color : '#64748b';
+}
+
+// ================= Init & PWA =================
+window.addEventListener('DOMContentLoaded', async () => {
+  updateNetStatus();
+  window.addEventListener('online', updateNetStatus);
+  window.addEventListener('offline', updateNetStatus);
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  const savedPin = localStorage.getItem('fv_pin') || '';
+  if (savedPin) {
+    document.getElementById('pinScreen').classList.remove('hidden');
+  }
+
+  await openDB();
+  projects = await dbGetAllProjects();
+  projects.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  renderProjectsList();
+});
+
+function updateNetStatus() {
+  const el = document.getElementById('netStatus');
+  if (!el) return;
+  el.textContent = navigator.onLine ? 'متصل / أوفلاين جاهز' : 'أوفلاين';
+}
+
+function unlockPin() {
+  const saved = localStorage.getItem('fv_pin') || '';
+  const val = document.getElementById('pinUnlockInput').value.trim();
+  if (val === saved) {
+    document.getElementById('pinScreen').classList.add('hidden');
+    document.getElementById('pinError').classList.add('hidden');
+    document.getElementById('pinUnlockInput').value = '';
+  } else {
+    document.getElementById('pinError').classList.remove('hidden');
+  }
+}
+
+function openSettingsModal() {
+  document.getElementById('pinSettingInput').value = localStorage.getItem('fv_pin') || '';
+  openModal('settingsModal');
+}
+
+function savePinSetting() {
+  const v = document.getElementById('pinSettingInput').value.trim();
+  if (v && (v.length < 4 || !/^\d+$/.test(v))) {
+    showToast('أدخل 4 إلى 6 أرقام فقط');
+    return;
+  }
+  if (v) {
+    localStorage.setItem('fv_pin', v);
+    showToast('تم تفعيل رمز القفل المحلي');
+  } else {
+    localStorage.removeItem('fv_pin');
+    showToast('تم إلغاء رمز القفل');
+  }
+  closeModal('settingsModal');
+}
+
+async function wipeAllData() {
+  if (!confirm('هل أنت متأكد من حذف جميع المشاريع والصور نهائياً من هذا الجهاز؟')) return;
+  await dbClearAll();
+  projects = [];
+  activeProject = null;
+  goHome();
+  closeModal('settingsModal');
+  showToast('تم تفريغ جميع البيانات المحلية');
+}
+
+// ================= Home View =================
+function renderProjectsList() {
+  const box = document.getElementById('projectsContainer');
+  if (projects.length === 0) {
+    box.innerHTML = `
+      <div class="empty-hero">
+        <img src="./icons/icon-192.png" style="width:68px;height:68px;border-radius:16px;" alt="">
+        <h2>مرحباً بك في تطبيق التحقق الميداني</h2>
+        <p>ابدأ برفع ملف Excel لكشف المستفيدين أو جرّب التطبيق مباشرة بنموذج جاهز.</p>
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="openImportModal()">➕ استيراد ملف Excel</button>
+          <button class="btn btn-outline" onclick="createDemoProject()">🧪 تجربة بنموذج جاهز</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  box.innerHTML = `<div class="project-grid">${projects.map(p => {
+    const total = p.rows.length;
+    const mod = p.rows.filter(r => isRowModified(p, r)).length;
+    const rem = total - mod;
+    const photosTotal = Object.values(p.updates || {}).reduce((acc, u) => acc + ((u.photos && u.photos.length) || 0), 0);
+    return `
+      <div class="project-card">
+        <h3>${escapeHtml(p.name)}</h3>
+        <div class="project-meta">
+          <span>الإجمالي: <strong>${total}</strong></span>
+          <span>المعدّل: <strong style="color:var(--success)">${mod}</strong></span>
+          <span>المتبقي: <strong style="color:var(--warning)">${rem}</strong></span>
+          <span>الصور: <strong>${photosTotal}</strong></span>
+        </div>
+        <div style="font-size:12px; color:var(--muted);">الملف: ${escapeHtml(p.fileName)}</div>
+        <div style="display:flex; gap:8px; margin-top:auto;">
+          <button class="btn btn-primary btn-sm" style="flex:1;" onclick="openProject('${p.id}')">فتح الكشف</button>
+          <button class="btn btn-danger-outline btn-sm" onclick="deleteProjectConfirm('${p.id}')">حذف</button>
+        </div>
+      </div>`;
+  }).join('')}</div>`;
+}
+
+function openProject(id) {
+  activeProject = projects.find(p => p.id === id);
+  if (!activeProject) return;
+  mainFilter = 'all';
+  statusFilter = '';
+  searchTerm = '';
+  document.getElementById('searchInput').value = '';
+  document.getElementById('searchClearBtn').classList.add('hidden');
+  document.getElementById('homeView').classList.add('hidden');
+  document.getElementById('projectView').classList.remove('hidden');
+  document.getElementById('backHomeBtn').classList.remove('hidden');
+  document.getElementById('activeProjectTitle').textContent = activeProject.name;
+  document.getElementById('activeProjectMeta').textContent = `ورقة: ${activeProject.sheetName} | ملف: ${activeProject.fileName}`;
+  renderStatusFilterChips();
+  renderRows();
+}
+
+function goHome() {
+  activeProject = null;
+  document.getElementById('projectView').classList.add('hidden');
+  document.getElementById('homeView').classList.remove('hidden');
+  document.getElementById('backHomeBtn').classList.add('hidden');
+  renderProjectsList();
+}
+
+async function deleteProjectConfirm(id) {
+  const p = projects.find(x => x.id === id);
+  if (!p) return;
+  if (!confirm(`حذف المشروع "${p.name}" وجميع بياناته وصوره من الجهاز؟`)) return;
+  await dbDeleteProject(id);
+  projects = projects.filter(x => x.id !== id);
+  renderProjectsList();
+  showToast('تم حذف المشروع');
+}
+
+// ================= Import Excel =================
+function openImportModal() {
+  if (!ensureExcelJS()) return;
+  importTempBuffer = null;
+  importTempWorkbook = null;
+  importTempFileName = '';
+  importTempColumns = [];
+  importTempRows = [];
+  document.getElementById('excelFileInput').value = '';
+  document.getElementById('importStep1').classList.remove('hidden');
+  document.getElementById('importStep2').classList.add('hidden');
+  document.getElementById('impConfirmBtn').classList.add('hidden');
+  openModal('importModal');
+}
+
+async function handleFileSelected(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  if (!ensureExcelJS()) return;
+
+  try {
+    importTempFileName = file.name;
+    importTempBuffer = await file.arrayBuffer();
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(importTempBuffer.slice(0));
+    importTempWorkbook = wb;
+
+    const sheetSel = document.getElementById('impSheetSelect');
+    sheetSel.innerHTML = wb.worksheets.map(ws => `<option value="${escapeHtml(ws.name)}">${escapeHtml(ws.name)}</option>`).join('');
+    document.getElementById('impProjectName').value = file.name.replace(/\.xlsx$/i, '');
+    document.getElementById('impHeaderRow').value = '1';
+
+    document.getElementById('importStep1').classList.add('hidden');
+    document.getElementById('importStep2').classList.remove('hidden');
+    document.getElementById('impConfirmBtn').classList.remove('hidden');
+
+    parseSelectedSheet();
+  } catch (err) {
+    console.error(err);
+    showToast('تعذر قراءة ملف Excel. تأكد أنه بصيغة .xlsx سليمة.', 4500);
+  }
+}
+
+function parseSelectedSheet() {
+  if (!importTempWorkbook) return;
+  const sheetName = document.getElementById('impSheetSelect').value;
+  const headerRowNum = Math.max(1, parseInt(document.getElementById('impHeaderRow').value, 10) || 1);
+  const ws = importTempWorkbook.getWorksheet(sheetName);
+  if (!ws) return;
+
+  const hRow = ws.getRow(headerRowNum);
+  const cols = [];
+  const maxCol = Math.max(ws.columnCount, hRow.cellCount);
+  for (let c = 1; c <= maxCol; c++) {
+    const txt = cellToText(hRow.getCell(c).value).trim();
+    if (txt) cols.push({ colNumber: c, label: txt });
+  }
+  importTempColumns = cols;
+
+  const rows = [];
+  for (let r = headerRowNum + 1; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r);
+    const values = {};
+    let hasAny = false;
+    cols.forEach(col => {
+      const v = cellToText(row.getCell(col.colNumber).value).trim();
+      values[col.colNumber] = v;
+      if (v) hasAny = true;
+    });
+    if (hasAny) {
+      rows.push({ excelRow: r, values });
+    }
+  }
+  importTempRows = rows;
+
+  const nameSel = document.getElementById('impNameCol');
+  const statusSel = document.getElementById('impStatusCol');
+  const notesSel = document.getElementById('impNotesCol');
+
+  const opts = cols.map(c => `<option value="${c.colNumber}">${escapeHtml(c.label)} (${colNumberToLetter(c.colNumber)})</option>`).join('');
+  nameSel.innerHTML = opts;
+  statusSel.innerHTML = `<option value="new">➕ إضافة عمود جديد باسم «الحالة» في النهاية</option>` + opts;
+  notesSel.innerHTML = `<option value="new">➕ إضافة عمود جديد باسم «الملاحظات» في النهاية</option>` + opts;
+
+  // Smart auto-detection
+  cols.forEach(c => {
+    const n = normalizeArabic(c.label);
+    if (n.includes('اسم') || n.includes('مستفيد') || n.includes('name')) nameSel.value = String(c.colNumber);
+    if (n.includes('حال') || n.includes('status')) statusSel.value = String(c.colNumber);
+    if (n.includes('ملاحظ') || n.includes('note')) notesSel.value = String(c.colNumber);
+  });
+
+  document.getElementById('importPreview').textContent = `تم اكتشاف ${cols.length} عمود و ${rows.length} صف بيانات جاهز للاستيراد.`;
+}
+
+async function confirmImportProject() {
+  if (!importTempBuffer || importTempRows.length === 0) {
+    showToast('لا توجد بيانات كافية في الورقة المحددة');
+    return;
+  }
+  const name = document.getElementById('impProjectName').value.trim() || 'مشروع بدون اسم';
+  const empName = document.getElementById('impEmployeeName').value.trim();
+  const sheetName = document.getElementById('impSheetSelect').value;
+  const headerRow = Math.max(1, parseInt(document.getElementById('impHeaderRow').value, 10) || 1);
+  const nameCol = parseInt(document.getElementById('impNameCol').value, 10);
+  const statusColVal = document.getElementById('impStatusCol').value;
+  const notesColVal = document.getElementById('impNotesCol').value;
+
+  const updates = {};
+  if (statusColVal !== 'new' || notesColVal !== 'new') {
+    importTempRows.forEach(r => {
+      const sVal = statusColVal !== 'new' ? (r.values[parseInt(statusColVal, 10)] || '') : '';
+      const nVal = notesColVal !== 'new' ? (r.values[parseInt(notesColVal, 10)] || '') : '';
+      if (sVal || nVal) {
+        updates[r.excelRow] = { status: sVal, note: nVal, edits: {}, photos: [], updatedAt: '' };
+      }
+    });
+  }
+
+  const proj = {
+    id: 'p_' + Date.now(),
+    name,
+    employeeName: empName,
+    fileName: importTempFileName,
+    sheetName,
+    headerRow,
+    columns: importTempColumns,
+    rows: importTempRows,
+    nameCol,
+    statusCol: statusColVal === 'new' ? null : parseInt(statusColVal, 10),
+    notesCol: notesColVal === 'new' ? null : parseInt(notesColVal, 10),
+    statuses: JSON.parse(JSON.stringify(DEFAULT_STATUSES)),
+    originalBuffer: importTempBuffer,
+    updates,
+    createdAt: Date.now()
+  };
+
+  await dbSaveProject(proj);
+  projects.unshift(proj);
+  closeModal('importModal');
+  showToast('تم إنشاء المشروع وحفظه محلياً');
+  openProject(proj.id);
+}
+
+// ================= Demo Project Generator =================
+async function createDemoProject() {
+  if (!ensureExcelJS()) return;
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('كشف المستفيدين', { views: [{ rightToLeft: true }] });
+  const headers = ['م', 'الاسم الكامل', 'رقم الهوية', 'رقم الهاتف', 'المنطقة', 'الحالة', 'الملاحظات'];
+  const headerRow = ws.addRow(headers);
+  headerRow.eachCell(cell => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, name: 'Arial', size: 12 };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.border = { top:{style:'thin'}, bottom:{style:'thin'}, left:{style:'thin'}, right:{style:'thin'} };
+  });
+  ws.getRow(1).height = 28;
+
+  const sample = [
+    [1, 'أحمد محمد علي صالح', '1002345678', '771112233', 'مأرب - الروضة', '', ''],
+    [2, 'فاطمة سالم عبدالله', '1002345679', '772223344', 'مأرب - الجفينة', 'نفذ', 'تم التسليم والتحقق'],
+    [3, 'خالد ناصر حسين', '1002345680', '773334455', 'مأرب - المطار', '', ''],
+    [4, 'سارة إبراهيم قاسم', '1002345681', '774445566', 'مأرب - الحضن', 'بدأ التنفيذ', 'بانتظار استكمال المستند'],
+    [5, 'عبدالرحمن حسن يحيى', '1002345682', '775556677', 'مأرب - الشركة', '', '']
+  ];
+  sample.forEach((arr, i) => {
+    const r = ws.addRow(arr);
+    r.eachCell(cell => {
+      cell.font = { name: 'Arial', size: 11 };
+      cell.alignment = { horizontal: 'right', vertical: 'middle' };
+      cell.border = { top:{style:'thin', color:{argb:'FFCBD5E1'}}, bottom:{style:'thin', color:{argb:'FFCBD5E1'}}, left:{style:'thin', color:{argb:'FFCBD5E1'}}, right:{style:'thin', color:{argb:'FFCBD5E1'}} };
+      if (i % 2 === 1) cell.fill = { type:'pattern', pattern:'solid', fgColor:{argb:'FFF8FAFC'} };
+    });
+    r.height = 24;
+  });
+  ws.columns = [{width:8},{width:28},{width:16},{width:15},{width:18},{width:15},{width:28}];
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const cols = headers.map((h, i) => ({ colNumber: i + 1, label: h }));
+  const rows = sample.map((arr, idx) => {
+    const values = {};
+    arr.forEach((v, i) => values[i + 1] = String(v));
+    return { excelRow: idx + 2, values };
+  });
+  const updates = {
+    3: { status: 'نفذ', note: 'تم التسليم والتحقق', edits: {}, photos: [], updatedAt: formatDateNow() },
+    5: { status: 'بدأ التنفيذ', note: 'بانتظار استكمال المستند', edits: {}, photos: [], updatedAt: formatDateNow() }
+  };
+
+  const proj = {
+    id: 'demo_' + Date.now(),
+    name: 'نموذج تجريبي - كشف المستفيدين',
+    employeeName: 'مهندس ميداني',
+    fileName: 'demo_beneficiaries.xlsx',
+    sheetName: 'كشف المستفيدين',
+    headerRow: 1,
+    columns: cols,
+    rows,
+    nameCol: 2,
+    statusCol: 6,
+    notesCol: 7,
+    statuses: JSON.parse(JSON.stringify(DEFAULT_STATUSES)),
+    originalBuffer: buffer,
+    updates,
+    createdAt: Date.now()
+  };
+
+  await dbSaveProject(proj);
+  projects.unshift(proj);
+  showToast('تم إنشاء المشروع التجريبي بنجاح');
+  openProject(proj.id);
+}
+
+// ================= Filters & Search =================
+function onSearchInput() {
+  searchTerm = document.getElementById('searchInput').value;
+  document.getElementById('searchClearBtn').classList.toggle('hidden', !searchTerm);
+  renderRows();
+}
+
+function clearSearch() {
+  searchTerm = '';
+  document.getElementById('searchInput').value = '';
+  document.getElementById('searchClearBtn').classList.add('hidden');
+  renderRows();
+}
+
+function setMainFilter(f) {
+  mainFilter = f;
+  document.querySelectorAll('#mainTabs .tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.filter === f);
+  });
+  renderRows();
+}
+
+function renderStatusFilterChips() {
+  if (!activeProject) return;
+  const wrap = document.getElementById('statusFilterChips');
+  const counts = {};
+  activeProject.rows.forEach(r => {
+    const s = (activeProject.updates[r.excelRow] && activeProject.updates[r.excelRow].status) || '';
+    if (s) counts[s] = (counts[s] || 0) + 1;
+  });
+  let html = `<button class="chip ${statusFilter === '' ? 'active' : ''}" onclick="setStatusFilter('')">كل الحالات</button>`;
+  activeProject.statuses.forEach(st => {
+    const c = counts[st.label] || 0;
+    html += `<button class="chip ${statusFilter === st.label ? 'active' : ''}" onclick="setStatusFilter('${escapeHtml(st.label)}')">
+      <span class="dot" style="background:${st.color}"></span>
+      ${escapeHtml(st.label)} (${c})
+    </button>`;
+  });
+  wrap.innerHTML = html;
+}
+
+function setStatusFilter(label) {
+  statusFilter = (statusFilter === label) ? '' : label;
+  renderStatusFilterChips();
+  renderRows();
+}
+
+function renderRows() {
+  if (!activeProject) return;
+  const allRows = activeProject.rows;
+  let modCount = 0;
+  allRows.forEach(r => { if (isRowModified(activeProject, r)) modCount++; });
+  document.getElementById('cntAll').textContent = allRows.length;
+  document.getElementById('cntModified').textContent = modCount;
+  document.getElementById('cntRemaining').textContent = allRows.length - modCount;
+
+  const q = normalizeArabic(searchTerm);
+  const filtered = allRows.filter(r => {
+    const mod = isRowModified(activeProject, r);
+    if (mainFilter === 'modified' && !mod) return false;
+    if (mainFilter === 'remaining' && mod) return false;
+
+    const upd = activeProject.updates[r.excelRow] || {};
+    if (statusFilter && (upd.status || '') !== statusFilter) return false;
+
+    if (q) {
+      let matched = false;
+      for (const col of activeProject.columns) {
+        const v = normalizeArabic(getEffectiveValue(activeProject, r, col.colNumber));
+        if (v.includes(q)) { matched = true; break; }
+      }
+      if (!matched && normalizeArabic(upd.note || '').includes(q)) matched = true;
+      if (!matched && normalizeArabic(upd.status || '').includes(q)) matched = true;
+      if (!matched) return false;
+    }
+    return true;
+  });
+
+  const listEl = document.getElementById('rowsList');
+  const emptyEl = document.getElementById('rowsEmpty');
+  if (filtered.length === 0) {
+    listEl.innerHTML = '';
+    emptyEl.classList.remove('hidden');
+    return;
+  }
+  emptyEl.classList.add('hidden');
+
+  listEl.innerHTML = filtered.slice(0, 300).map(r => {
+    const mod = isRowModified(activeProject, r);
+    const upd = activeProject.updates[r.excelRow] || {};
+    const title = getEffectiveValue(activeProject, r, activeProject.nameCol) || `صف ${r.excelRow}`;
+    const subParts = activeProject.columns
+      .filter(c => c.colNumber !== activeProject.nameCol && c.colNumber !== activeProject.statusCol && c.colNumber !== activeProject.notesCol)
+      .slice(0, 3)
+      .map(c => {
+        const val = getEffectiveValue(activeProject, r, c.colNumber);
+        return val ? `<span>${escapeHtml(c.label)}: <strong>${escapeHtml(val)}</strong></span>` : '';
+      }).filter(Boolean).join('');
+
+    const stBadge = upd.status
+      ? `<span class="badge" style="background:${getStatusColor(activeProject, upd.status)}22; color:${getStatusColor(activeProject, upd.status)}; border:1px solid ${getStatusColor(activeProject, upd.status)}55;">${escapeHtml(upd.status)}</span>`
+      : `<span class="badge">لم يُحدد</span>`;
+    const photoCount = (upd.photos && upd.photos.length) || 0;
+    const photoBadge = photoCount > 0 ? `<span class="photo-pill">📷 ${photoCount}/6</span>` : '';
+    const noteHtml = upd.note ? `<div class="row-note">📝 ${escapeHtml(upd.note)}</div>` : '';
+
+    return `
+      <div class="row-card ${mod ? 'modified' : ''}" onclick="openRowModal(${r.excelRow})">
+        <div class="row-main">
+          <div class="row-title">${escapeHtml(title)}</div>
+          <div class="row-sub"><span>صف: ${r.excelRow}</span>${subParts}</div>
+          ${noteHtml}
+        </div>
+        <div class="row-side">
+          ${stBadge}
+          ${photoBadge}
+        </div>
+      </div>`;
+  }).join('');
+
+  if (filtered.length > 300) {
+    listEl.innerHTML += `<div style="text-align:center; font-size:12px; color:var(--muted); padding:8px;">تم عرض أول 300 نتيجة من أصل ${filtered.length} — استخدم البحث للتخصيص.</div>`;
+  }
+}
+
+// ================= Row Edit Modal =================
+function openRowModal(excelRow) {
+  const row = activeProject.rows.find(r => r.excelRow === excelRow);
+  if (!row) return;
+  activeRowIdx = excelRow;
+  const existing = activeProject.updates[excelRow] || {};
+  activeRowDraft = {
+    status: existing.status || '',
+    note: existing.note || '',
+    edits: Object.assign({}, existing.edits || {}),
+    photos: Array.isArray(existing.photos) ? existing.photos.slice() : [],
+    updatedAt: existing.updatedAt || ''
+  };
+
+  const title = getEffectiveValue(activeProject, row, activeProject.nameCol) || `صف ${excelRow}`;
+  document.getElementById('rowModalTitle').textContent = title;
+
+  // Summary grid
+  const summaryHtml = activeProject.columns
+    .filter(c => c.colNumber !== activeProject.statusCol && c.colNumber !== activeProject.notesCol)
+    .map(c => `<div class="info-item"><small>${escapeHtml(c.label)}</small><span>${escapeHtml(getEffectiveValue(activeProject, row, c.colNumber) || '—')}</span></div>`)
+    .join('');
+  document.getElementById('rowInfoSummary').innerHTML = summaryHtml;
+
+  renderRowStatusChoices();
+  document.getElementById('rowNoteInput').value = activeRowDraft.note;
+  document.getElementById('rowUpdatedMeta').textContent = activeRowDraft.updatedAt ? `آخر تعديل: ${activeRowDraft.updatedAt}` : '';
+
+  // Edit data tab fields
+  const editFieldsHtml = activeProject.columns
+    .filter(c => c.colNumber !== activeProject.statusCol && c.colNumber !== activeProject.notesCol)
+    .map(c => {
+      const val = activeRowDraft.edits[c.colNumber] !== undefined ? activeRowDraft.edits[c.colNumber] : (row.values[c.colNumber] || '');
+      return `<div class="field">
+        <label>${escapeHtml(c.label)} (${colNumberToLetter(c.colNumber)})</label>
+        <input type="text" data-col="${c.colNumber}" value="${escapeHtml(val)}" oninput="onEditColInput(this)">
+      </div>`;
+    }).join('');
+  document.getElementById('rowEditFields').innerHTML = editFieldsHtml;
+
+  renderRowPhotos();
+  switchRowTab('status');
+  openModal('rowModal');
+}
+
+function switchRowTab(tab) {
+  document.querySelectorAll('.m-tab').forEach(b => b.classList.toggle('active', b.dataset.mtab === tab));
+  document.getElementById('mTabStatus').classList.toggle('hidden', tab !== 'status');
+  document.getElementById('mTabEdit').classList.toggle('hidden', tab !== 'edit');
+  document.getElementById('mTabPhotos').classList.toggle('hidden', tab !== 'photos');
+}
+
+function renderRowStatusChoices() {
+  const wrap = document.getElementById('rowStatusChoices');
+  wrap.innerHTML = activeProject.statuses.map(st => `
+    <button type="button" class="status-choice ${activeRowDraft.status === st.label ? 'selected' : ''}" onclick="selectRowStatus('${escapeHtml(st.label)}')">
+      <span class="dot" style="background:${st.color}"></span>
+      ${escapeHtml(st.label)}
+    </button>
+  `).join('');
+}
+
+function selectRowStatus(label) {
+  activeRowDraft.status = (activeRowDraft.status === label) ? '' : label;
+  renderRowStatusChoices();
+}
+
+function onEditColInput(input) {
+  const colNum = parseInt(input.dataset.col, 10);
+  const row = activeProject.rows.find(r => r.excelRow === activeRowIdx);
+  if (!row) return;
+  const orig = row.values[colNum] || '';
+  if (input.value === orig) {
+    delete activeRowDraft.edits[colNum];
+  } else {
+    activeRowDraft.edits[colNum] = input.value;
+  }
+}
+
+// Photos compression (max 1000px, JPEG 0.72)
+async function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1000;
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+          else { w = Math.round(w * maxDim / h); h = maxDim; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
+      };
+      img.onerror = reject;
+      img.src = ev.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handlePhotoFiles(e) {
+  const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  if (!files.length) return;
+  const space = MAX_PHOTOS - activeRowDraft.photos.length;
+  if (space <= 0) {
+    showToast('الحد الأقصى 6 صور لكل مستفيد');
+    return;
+  }
+  const toProcess = files.slice(0, space);
+  for (const f of toProcess) {
+    try {
+      const dataUrl = await compressImage(f);
+      activeRowDraft.photos.push(dataUrl);
+    } catch (err) {
+      showToast('تعذر ضغط إحدى الصور');
+    }
+  }
+  if (files.length > space) {
+    showToast(`تمت إضافة ${space} صور فقط (الحد الأقصى 6 صور)`);
+  }
+  renderRowPhotos();
+}
+
+function renderRowPhotos() {
+  const count = activeRowDraft.photos.length;
+  document.getElementById('rowPhotosCount').textContent = count;
+  document.getElementById('btnTakePhoto').disabled = count >= MAX_PHOTOS;
+  document.getElementById('btnPickPhoto').disabled = count >= MAX_PHOTOS;
+  const grid = document.getElementById('rowPhotosGrid');
+  const empty = document.getElementById('rowPhotosEmpty');
+  if (count === 0) {
+    grid.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+  grid.innerHTML = activeRowDraft.photos.map((src, i) => `
+    <div class="photo-box">
+      <img src="${src}" alt="صورة ${i+1}" onclick="openLightbox('${src}')">
+      <button type="button" class="photo-del" onclick="deleteRowPhoto(${i})">×</button>
+    </div>
+  `).join('');
+}
+
+function deleteRowPhoto(idx) {
+  activeRowDraft.photos.splice(idx, 1);
+  renderRowPhotos();
+}
+
+function openLightbox(src) {
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightbox').classList.remove('hidden');
+}
+function closeLightbox() { document.getElementById('lightbox').classList.add('hidden'); }
+
+async function saveCurrentRow() {
+  activeRowDraft.note = document.getElementById('rowNoteInput').value.trim();
+  const hasData = activeRowDraft.status || activeRowDraft.note || Object.keys(activeRowDraft.edits).length > 0 || activeRowDraft.photos.length > 0;
+  if (hasData) {
+    activeRowDraft.updatedAt = formatDateNow();
+    activeProject.updates[activeRowIdx] = activeRowDraft;
+  } else {
+    delete activeProject.updates[activeRowIdx];
+  }
+  await dbSaveProject(activeProject);
+  closeModal('rowModal');
+  renderStatusFilterChips();
+  renderRows();
+  showToast('تم حفظ بيانات المستفيد');
+}
+
+async function clearCurrentRowUpdate() {
+  if (!confirm('مسح الحالة والملاحظة والتعديلات والصور لهذا المستفيد؟')) return;
+  delete activeProject.updates[activeRowIdx];
+  await dbSaveProject(activeProject);
+  closeModal('rowModal');
+  renderStatusFilterChips();
+  renderRows();
+  showToast('تم مسح التعديل');
+}
+
+// ================= Status Manager =================
+let statusEditorDraft = [];
+function openStatusModal() {
+  statusEditorDraft = JSON.parse(JSON.stringify(activeProject.statuses));
+  renderStatusEditor();
+  openModal('statusModal');
+}
+function renderStatusEditor() {
+  document.getElementById('statusEditorList').innerHTML = statusEditorDraft.map((st, i) => `
+    <div class="status-edit-row">
+      <input type="color" value="${st.color}" onchange="statusEditorDraft[${i}].color = this.value">
+      <input type="text" value="${escapeHtml(st.label)}" onchange="statusEditorDraft[${i}].label = this.value.trim()">
+      <button class="btn btn-danger-outline btn-sm" onclick="removeStatusEditorRow(${i})">حذف</button>
+    </div>
+  `).join('');
+}
+function addStatusEditorRow() {
+  statusEditorDraft.push({ id: 'st_' + Date.now(), label: 'حالة جديدة', color: '#0ea5e9' });
+  renderStatusEditor();
+}
+function removeStatusEditorRow(i) {
+  statusEditorDraft.splice(i, 1);
+  renderStatusEditor();
+}
+async function saveStatusEditor() {
+  const clean = statusEditorDraft.filter(s => s.label && s.label.trim());
+  if (clean.length === 0) {
+    showToast('يجب الإبقاء على حالة واحدة على الأقل');
+    return;
+  }
+  activeProject.statuses = clean;
+  await dbSaveProject(activeProject);
+  closeModal('statusModal');
+  renderStatusFilterChips();
+  renderRows();
+  showToast('تم تحديث حالات المشروع');
+}
+
+// ================= Separate Exports (Data & Photos) =================
+function openExportModal() {
+  if (!ensureExcelJS()) return;
+  let rowsWithPhotos = 0, totalPhotos = 0, modifiedCount = 0;
+  activeProject.rows.forEach(r => {
+    if (isRowModified(activeProject, r)) modifiedCount++;
+    const u = activeProject.updates[r.excelRow];
+    if (u && u.photos && u.photos.length > 0) {
+      rowsWithPhotos++;
+      totalPhotos += u.photos.length;
+    }
+  });
+  document.getElementById('exportStats').innerHTML = `
+    إجمالي الصفوف: <strong>${activeProject.rows.length}</strong> |
+    المعدّلة: <strong>${modifiedCount}</strong> |
+    مستفيدون لديهم صور: <strong>${rowsWithPhotos}</strong> |
+    إجمالي الصور: <strong>${totalPhotos}</strong>
+  `;
+  document.getElementById('expEmployeeName').value = activeProject.employeeName || '';
+  document.getElementById('exportResultArea').classList.add('hidden');
+  document.getElementById('exportResultArea').innerHTML = '';
+  openModal('exportModal');
+}
+
+function triggerBlobDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  activeExportUrls.push(url);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => a.remove(), 1000);
+  // Keep URL alive for 60s for manual re-download
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return url;
+}
+
+function addManualExportLink(blob, fileName, url) {
+  const area = document.getElementById('exportResultArea');
+  area.classList.remove('hidden');
+  if (!area.querySelector('.export-links')) {
+    area.innerHTML = `<div class="export-links"><strong style="font-size:13px;">تم تجهيز الملفات (اضغط هنا إذا لم يبدأ التنزيل تلقائياً):</strong></div>`;
+  }
+  const box = area.querySelector('.export-links');
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;';
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.textContent = '⬇️ ' + fileName;
+  row.appendChild(link);
+
+  if (navigator.canShare) {
+    const file = new File([blob], fileName, { type: blob.type });
+    if (navigator.canShare({ files: [file] })) {
+      const shareBtn = document.createElement('button');
+      shareBtn.className = 'btn btn-outline btn-sm';
+      shareBtn.textContent = 'مشاركة';
+      shareBtn.onclick = () => navigator.share({ files: [file], title: fileName }).catch(() => {});
+      row.appendChild(shareBtn);
+    }
+  }
+  box.appendChild(row);
+}
+
+async function buildDataWorkbook(empName, addDate, addEmp, addPhotoCount) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(activeProject.originalBuffer.slice(0));
+  const ws = wb.getWorksheet(activeProject.sheetName) || wb.worksheets[0];
+  const hRowIdx = activeProject.headerRow;
+  const hRow = ws.getRow(hRowIdx);
+  let nextCol = Math.max(ws.columnCount, hRow.cellCount) + 1;
+
+  const ensureHeader = (label) => {
+    const col = nextCol++;
+    const cell = hRow.getCell(col);
+    cell.value = label;
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, name: 'Arial', size: 11 };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.border = { top:{style:'thin'}, bottom:{style:'thin'}, left:{style:'thin'}, right:{style:'thin'} };
+    ws.getColumn(col).width = Math.max(ws.getColumn(col).width || 14, 18);
+    return col;
+  };
+
+  const statusCol = activeProject.statusCol || ensureHeader('الحالة');
+  const notesCol = activeProject.notesCol || ensureHeader('الملاحظات');
+  const dateCol = addDate ? ensureHeader('تاريخ التعديل') : null;
+  const empCol = addEmp ? ensureHeader('اسم الموظف') : null;
+  const photoCntCol = addPhotoCount ? ensureHeader('عدد الصور') : null;
+
+  activeProject.rows.forEach(r => {
+    const upd = activeProject.updates[r.excelRow];
+    if (!upd) return;
+    const xlRow = ws.getRow(r.excelRow);
+
+    if (upd.edits) {
+      Object.entries(upd.edits).forEach(([colStr, val]) => {
+        xlRow.getCell(parseInt(colStr, 10)).value = val;
+      });
+    }
+    if (upd.status) xlRow.getCell(statusCol).value = upd.status;
+    if (upd.note) xlRow.getCell(notesCol).value = upd.note;
+    if (dateCol && upd.updatedAt) xlRow.getCell(dateCol).value = upd.updatedAt;
+    if (empCol && (upd.status || upd.note || (upd.photos && upd.photos.length))) {
+      xlRow.getCell(empCol).value = empName || '';
+    }
+    if (photoCntCol) {
+      xlRow.getCell(photoCntCol).value = (upd.photos && upd.photos.length) || 0;
+    }
+  });
+
+  const buffer = await wb.xlsx.writeBuffer();
+  return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+async function buildPhotosWorkbook() {
+  const rowsWithPhotos = activeProject.rows.filter(r => {
+    const u = activeProject.updates[r.excelRow];
+    return u && Array.isArray(u.photos) && u.photos.length > 0;
+  });
+  if (rowsWithPhotos.length === 0) return null;
+
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('صور التحقق', {
+    views: [{ rightToLeft: true }],
+    pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+  });
+
+  const headers = ['رقم الصف', 'الاسم / المعرّف', 'الحالة', 'الملاحظات', 'صورة 1', 'صورة 2', 'صورة 3', 'صورة 4', 'صورة 5', 'صورة 6'];
+  const hRow = ws.addRow(headers);
+  hRow.height = 28;
+  hRow.eachCell(cell => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, name: 'Arial', size: 11 };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.border = { top:{style:'thin'}, bottom:{style:'thin'}, left:{style:'thin'}, right:{style:'thin'} };
+  });
+
+  ws.columns = [
+    { width: 10 }, { width: 26 }, { width: 14 }, { width: 28 },
+    { width: 22 }, { width: 22 }, { width: 22 }, { width: 22 }, { width: 22 }, { width: 22 }
+  ];
+
+  rowsWithPhotos.forEach((r, idx) => {
+    const upd = activeProject.updates[r.excelRow];
+    const nameVal = getEffectiveValue(activeProject, r, activeProject.nameCol);
+    const rowObj = ws.addRow([r.excelRow, nameVal, upd.status || '', upd.note || '', '', '', '', '', '', '']);
+    const xlRowIdx = idx + 2;
+    rowObj.height = 110;
+    rowObj.eachCell(cell => {
+      cell.font = { name: 'Arial', size: 10 };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      cell.border = { top:{style:'thin', color:{argb:'FFCBD5E1'}}, bottom:{style:'thin', color:{argb:'FFCBD5E1'}}, left:{style:'thin', color:{argb:'FFCBD5E1'}}, right:{style:'thin', color:{argb:'FFCBD5E1'}} };
+    });
+
+    upd.photos.slice(0, 6).forEach((dataUrl, pIdx) => {
+      const imgId = wb.addImage({ base64: dataUrl, extension: 'jpeg' });
+      ws.addImage(imgId, {
+        tl: { col: 4 + pIdx + 0.08, row: xlRowIdx - 1 + 0.08 },
+        br: { col: 4 + pIdx + 0.92, row: xlRowIdx - 1 + 0.92 },
+        editAs: 'oneCell'
+      });
+    });
+  });
+
+  const buffer = await wb.xlsx.writeBuffer();
+  return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+async function exportFiles(mode) {
+  if (!ensureExcelJS()) return;
+  const empName = document.getElementById('expEmployeeName').value.trim();
+  activeProject.employeeName = empName;
+  await dbSaveProject(activeProject);
+
+  const addDate = document.getElementById('expAddDate').checked;
+  const addEmp = document.getElementById('expAddEmp').checked;
+  const addPhotoCount = document.getElementById('expAddPhotoCount').checked;
+  const baseName = sanitizeFileName(activeProject.name);
+  const stamp = dateFileStamp();
+
+  document.getElementById('exportResultArea').innerHTML = '';
+
+  try {
+    if (mode === 'data' || mode === 'both') {
+      const dataBlob = await buildDataWorkbook(empName, addDate, addEmp, addPhotoCount);
+      const dataName = `${baseName}_البيانات_${stamp}.xlsx`;
+      const url = triggerBlobDownload(dataBlob, dataName);
+      addManualExportLink(dataBlob, dataName, url);
+      showToast('تم تصدير ملف البيانات بنجاح');
+    }
+
+    if (mode === 'photos' || mode === 'both') {
+      if (mode === 'both') await new Promise(res => setTimeout(res, 500));
+      const photosBlob = await buildPhotosWorkbook();
+      if (!photosBlob) {
+        showToast('لا توجد صور مرفقة لإنشاء ملف صور التحقق');
+      } else {
+        const photosName = `${baseName}_صور_التحقق_${stamp}.xlsx`;
+        const url = triggerBlobDownload(photosBlob, photosName);
+        addManualExportLink(photosBlob, photosName, url);
+        showToast('تم تصدير ملف صور التحقق بنجاح');
+      }
+    }
+  } catch (err) {
+    console.error(err);
+    showToast('حدث خطأ أثناء إنشاء ملف Excel: ' + (err.message || err), 5000);
+  }
+}
+</script>
+</body>
+</html>
