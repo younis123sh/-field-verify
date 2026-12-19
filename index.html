@@ -7,8 +7,8 @@
   <meta name="description" content="تطبيق التحقق الميداني - إدارة كشوفات المستفيدين أوفلاين وتوثيق الصور وتصدير ملفات Excel منفصلة">
   <title>تطبيق التحقق الميداني</title>
   <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/png" href="./icons/favicon.png">
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="./favicon.png">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <style>
     :root {
@@ -557,7 +557,7 @@
   <!-- PIN Lock Screen -->
   <div id="pinScreen" class="pin-screen hidden">
     <div class="pin-card">
-      <img src="./icons/icon-192.png" alt="تطبيق التحقق الميداني">
+      <img src="./192.png" alt="تطبيق التحقق الميداني">
       <h2 style="margin:0 0 6px;">تطبيق التحقق الميداني</h2>
       <p style="margin:0; font-size:13px; opacity:0.88;">أدخل رمز القفل لفتح الكشوفات المحلية</p>
       <input type="password" id="pinUnlockInput" inputmode="numeric" maxlength="6" placeholder="••••">
@@ -570,7 +570,7 @@
   <header>
     <div class="header-inner">
       <div class="brand">
-        <img src="./icons/icon-192.png" alt="شعار">
+        <img src="./192.png" alt="شعار">
         <div>
           <h1>تطبيق التحقق الميداني <span id="netStatus" class="offline-tag">محلي</span></h1>
           <small id="headerSub">حفظ محلي آمن بدون رفع بيانات (Offline)</small>
@@ -1099,7 +1099,7 @@ function renderProjectsList() {
   if (projects.length === 0) {
     box.innerHTML = `
       <div class="empty-hero">
-        <img src="./icons/icon-192.png" style="width:68px;height:68px;border-radius:16px;" alt="">
+        <img src="./192.png" style="width:68px;height:68px;border-radius:16px;" alt="">
         <h2>مرحباً بك في تطبيق التحقق الميداني</h2>
         <p>ابدأ برفع ملف Excel لكشف المستفيدين أو جرّب التطبيق مباشرة بنموذج جاهز.</p>
         <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
