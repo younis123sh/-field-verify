@@ -9,7 +9,9 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" href="./favicon.png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="./vendor/exceljs.min.js"></script>
+  <script src="./js/store-core.js"></script>
+  <script src="./js/store-idb.js"></script>
   <style>
     :root {
       --primary: #0f766e;
@@ -586,6 +588,7 @@
   <main>
     <!-- Home View: Projects List -->
     <section id="homeView">
+      <div id="migrationBanner" class="hidden" style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:12px; padding:12px 14px; margin-bottom:12px; font-size:13px; line-height:1.7;"></div>
       <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div>
           <h2 style="margin:0; font-size:18px;">المشاريع والكشوفات</h2>
@@ -674,7 +677,7 @@
           </div>
           <div class="field">
             <label>ورقة العمل (Sheet)</label>
-            <select id="impSheetSelect" onchange="parseSelectedSheet()"></select>
+            <select id="impSheetSelect" onchange="onSheetChanged()"></select>
           </div>
           <div class="field">
             <label>رقم صف العناوين (Header Row)</label>
@@ -843,9 +846,6 @@
 
 <script>
 // ================= State & Constants =================
-const DB_NAME = 'FieldVerificationDB_v1';
-const DB_VERSION = 1;
-const STORE_PROJECTS = 'projects';
 const MAX_PHOTOS = 6;
 const DEFAULT_STATUSES = [
   { id: 'done', label: 'نفذ', color: '#10b981' },
@@ -854,7 +854,6 @@ const DEFAULT_STATUSES = [
   { id: 'other', label: 'أخرى', color: '#6366f1' }
 ];
 
-let db = null;
 let projects = [];
 let activeProject = null;
 let mainFilter = 'all'; // all | modified | remaining
@@ -872,57 +871,6 @@ let importTempRows = [];
 let activeRowIdx = -1;
 let activeRowDraft = null;
 let activeExportUrls = [];
-
-// ================= IndexedDB =================
-function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = (e) => {
-      const database = e.target.result;
-      if (!database.objectStoreNames.contains(STORE_PROJECTS)) {
-        database.createObjectStore(STORE_PROJECTS, { keyPath: 'id' });
-      }
-    };
-    req.onsuccess = (e) => { db = e.target.result; resolve(db); };
-    req.onerror = (e) => reject(e.target.error);
-  });
-}
-
-function dbGetAllProjects() {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_PROJECTS, 'readonly');
-    const req = tx.objectStore(STORE_PROJECTS).getAll();
-    req.onsuccess = () => resolve(req.result || []);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-function dbSaveProject(proj) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_PROJECTS, 'readwrite');
-    tx.objectStore(STORE_PROJECTS).put(proj);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-function dbDeleteProject(id) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_PROJECTS, 'readwrite');
-    tx.objectStore(STORE_PROJECTS).delete(id);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-function dbClearAll() {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_PROJECTS, 'readwrite');
-    tx.objectStore(STORE_PROJECTS).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
 
 // ================= Helpers =================
 function normalizeArabic(str) {
@@ -944,6 +892,8 @@ function cellToText(val) {
     if (val.result !== undefined) return String(val.result);
     if (Array.isArray(val.richText)) return val.richText.map(t => t.text).join('');
     if (val instanceof Date) return val.toISOString().slice(0, 10);
+    // A formula with no cached result (files written by code) must not turn into JSON text.
+    if (val.formula !== undefined) return '';
     return JSON.stringify(val);
   }
   return String(val);
@@ -972,7 +922,7 @@ function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
 function ensureExcelJS() {
   if (typeof ExcelJS === 'undefined') {
-    showToast('تعذر تحميل مكتبة ExcelJS. يرجى الاتصال بالإنترنت لمرة واحدة لتخزينها أوفلاين.', 5000);
+    showToast('مكتبة Excel غير موجودة. تأكد من وجود الملف vendor/exceljs.min.js بجانب التطبيق.', 6000);
     return false;
   }
   return true;
@@ -1038,8 +988,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('pinScreen').classList.remove('hidden');
   }
 
-  await openDB();
-  projects = await dbGetAllProjects();
+  await StoreIDB.open();
+  const migration = await StoreIDB.migrateLegacy();
+  showMigrationReport(migration);
+  projects = await StoreIDB.loadAllProjects();
   projects.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   renderProjectsList();
 });
@@ -1085,12 +1037,26 @@ function savePinSetting() {
 
 async function wipeAllData() {
   if (!confirm('هل أنت متأكد من حذف جميع المشاريع والصور نهائياً من هذا الجهاز؟')) return;
-  await dbClearAll();
+  await StoreIDB.clearAll();
   projects = [];
   activeProject = null;
   goHome();
   closeModal('settingsModal');
   showToast('تم تفريغ جميع البيانات المحلية');
+}
+
+// ================= Migration report =================
+function showMigrationReport(report) {
+  const box = document.getElementById('migrationBanner');
+  if (!report || (report.failed.length === 0 && report.migrated === 0)) return;
+  if (report.failed.length === 0) {
+    showToast(`تم ترحيل ${report.migrated} كشف إلى التخزين الجديد والتحقق من سلامته`, 4500);
+    return;
+  }
+  const names = report.failed.map(f => escapeHtml(f.name || f.id)).join('، ');
+  box.innerHTML = `<strong>تعذّر التحقق من ترحيل ${report.failed.length} كشف:</strong> ${names}.<br>
+    هذه الكشوفات لم تُفقد وما زالت محفوظة في النسخة القديمة، ولم يُفتح منها شيء حتى لا تتأثر البيانات. أخبر المطوّر برسالة هذا التنبيه.`;
+  box.classList.remove('hidden');
 }
 
 // ================= Home View =================
@@ -1162,7 +1128,7 @@ async function deleteProjectConfirm(id) {
   const p = projects.find(x => x.id === id);
   if (!p) return;
   if (!confirm(`حذف المشروع "${p.name}" وجميع بياناته وصوره من الجهاز؟`)) return;
-  await dbDeleteProject(id);
+  await StoreIDB.deleteProject(id);
   projects = projects.filter(x => x.id !== id);
   renderProjectsList();
   showToast('تم حذف المشروع');
@@ -1198,7 +1164,7 @@ async function handleFileSelected(e) {
     const sheetSel = document.getElementById('impSheetSelect');
     sheetSel.innerHTML = wb.worksheets.map(ws => `<option value="${escapeHtml(ws.name)}">${escapeHtml(ws.name)}</option>`).join('');
     document.getElementById('impProjectName').value = file.name.replace(/\.xlsx$/i, '');
-    document.getElementById('impHeaderRow').value = '1';
+    document.getElementById('impHeaderRow').value = String(detectHeaderRow(wb.worksheets[0]));
 
     document.getElementById('importStep1').classList.add('hidden');
     document.getElementById('importStep2').classList.remove('hidden');
@@ -1209,6 +1175,67 @@ async function handleFileSelected(e) {
     console.error(err);
     showToast('تعذر قراءة ملف Excel. تأكد أنه بصيغة .xlsx سليمة.', 4500);
   }
+}
+
+// ---- Import helpers -------------------------------------------------------
+const TOTAL_WORDS_RE = /(الإجمالي|الاجمالي|إجمالي|اجمالي|المجموع|مجموع|total|subtotal)/i;
+const NUMBER_TEXT_RE = /^\d+(\.0+)?$/;
+
+// Text of a cell for import. ExcelJS repeats a merged range's master value in every cell of
+// the range, so a non-master merged cell is not data and reads as empty. For headers the
+// master's text is used, so a vertically merged label (e.g. A2:A3) keeps its name.
+function readCellText(cell, forHeader) {
+  if (cell.type === ExcelJS.ValueType.Merge) {
+    if (!forHeader) return '';
+    return cell.master ? cellToText(cell.master.value).trim() : '';
+  }
+  return cellToText(cell.value);
+}
+
+function countTextCells(row) {
+  let n = 0;
+  row.eachCell({ includeEmpty: false }, (cell) => {
+    if (readCellText(cell, true).trim()) n++;
+  });
+  return n;
+}
+
+// Header row = nearest row above the first numbered data row that has at least two labels.
+function detectHeaderRow(ws) {
+  const scanTo = Math.min(ws.rowCount, 40);
+  let dataStart = -1;
+  for (let r = 1; r <= scanTo; r++) {
+    const row = ws.getRow(r);
+    const first = readCellText(row.getCell(1), false).trim();
+    if (NUMBER_TEXT_RE.test(first) && countTextCells(row) >= 2) { dataStart = r; break; }
+  }
+  if (dataStart < 0) return 1;
+  for (let r = dataStart - 1; r >= 1; r--) {
+    if (countTextCells(ws.getRow(r)) >= 2) return r;
+  }
+  return 1;
+}
+
+// Subtotal detection runs BEFORE the numbering column is trusted, so a numbered total row is still
+// excluded. A row is a subtotal when a non-name cell STARTS with a total word, or when it has a
+// formula and no name. Names are never checked, so a family whose name contains a total word is kept.
+const TOTAL_START_RE = /^\s*(الإجمالي|الاجمالي|إجمالي|اجمالي|المجموع|مجموع|total|subtotal)(?![\u0600-\u06FF\w])/i;
+function isSubtotalRow(row, values, nameCol) {
+  const nonNameTotal = Object.entries(values).some(([c, v]) => Number(c) !== nameCol && TOTAL_START_RE.test(v));
+  if (nonNameTotal) return true;
+  const nameEmpty = !((values[nameCol] || '').trim());
+  let hasFormula = false;
+  row.eachCell({ includeEmpty: false }, (cell) => {
+    if (cell.type === ExcelJS.ValueType.Formula) hasFormula = true;
+  });
+  return hasFormula && nameEmpty;
+}
+
+function onSheetChanged() {
+  if (!importTempWorkbook) return;
+  const ws = importTempWorkbook.getWorksheet(document.getElementById('impSheetSelect').value);
+  if (ws) document.getElementById('impHeaderRow').value = String(detectHeaderRow(ws));
+  parseSelectedSheet();
 }
 
 function parseSelectedSheet() {
@@ -1222,24 +1249,37 @@ function parseSelectedSheet() {
   const cols = [];
   const maxCol = Math.max(ws.columnCount, hRow.cellCount);
   for (let c = 1; c <= maxCol; c++) {
-    const txt = cellToText(hRow.getCell(c).value).trim();
+    const txt = readCellText(hRow.getCell(c), true).trim();
     if (txt) cols.push({ colNumber: c, label: txt });
   }
   importTempColumns = cols;
 
+  const numFound = cols.find(c => c.label.split(/[\s\n]+/)[0] === 'م') || cols[0];
+  const numCol = numFound ? numFound.colNumber : null;
+  const nameFound = cols.find(c => normalizeArabic(c.label).includes('اسم'));
+  const nameCol = nameFound ? nameFound.colNumber : null;
+
   const rows = [];
+  const excluded = [];
+  const skippedNonRecord = [];
+  const seenRows = new Set();
   for (let r = headerRowNum + 1; r <= ws.rowCount; r++) {
     const row = ws.getRow(r);
     const values = {};
     let hasAny = false;
     cols.forEach(col => {
-      const v = cellToText(row.getCell(col.colNumber).value).trim();
+      const v = readCellText(row.getCell(col.colNumber), false).trim();
       values[col.colNumber] = v;
       if (v) hasAny = true;
     });
-    if (hasAny) {
-      rows.push({ excelRow: r, values });
-    }
+    if (!hasAny) continue;
+    if (isSubtotalRow(row, values, nameCol)) { excluded.push(r); continue; }
+    const hasName = !!((values[nameCol] || '').trim());
+    const numbered = NUMBER_TEXT_RE.test((values[numCol] || '').trim());
+    if (!hasName && !numbered) { skippedNonRecord.push(r); continue; }   // notes-only or title-only rows
+    if (seenRows.has(r)) continue;                                       // never import the same row twice
+    seenRows.add(r);
+    rows.push({ excelRow: r, values });
   }
   importTempRows = rows;
 
@@ -1260,7 +1300,10 @@ function parseSelectedSheet() {
     if (n.includes('ملاحظ') || n.includes('note')) notesSel.value = String(c.colNumber);
   });
 
-  document.getElementById('importPreview').textContent = `تم اكتشاف ${cols.length} عمود و ${rows.length} صف بيانات جاهز للاستيراد.`;
+  document.getElementById('importPreview').textContent =
+    `صف العناوين: ${headerRowNum} (يمكنك تغييره أعلاه). الأعمدة: ${cols.length}، والسجلات الجاهزة: ${rows.length}` +
+    (excluded.length ? `، وتم استبعاد ${excluded.length} صف إجمالي أو مجموع (الصفوف ${excluded.join('، ')})` : '') +
+    (skippedNonRecord.length ? `، وتجاهل ${skippedNonRecord.length} صف بلا اسم أو رقم (ملاحظات أو عناوين)` : '') + '.';
 }
 
 async function confirmImportProject() {
@@ -1305,7 +1348,8 @@ async function confirmImportProject() {
     createdAt: Date.now()
   };
 
-  await dbSaveProject(proj);
+  await StoreIDB.createProject(proj);
+  delete proj.originalBuffer;
   projects.unshift(proj);
   closeModal('importModal');
   showToast('تم إنشاء المشروع وحفظه محلياً');
@@ -1376,7 +1420,8 @@ async function createDemoProject() {
     createdAt: Date.now()
   };
 
-  await dbSaveProject(proj);
+  await StoreIDB.createProject(proj);
+  delete proj.originalBuffer;
   projects.unshift(proj);
   showToast('تم إنشاء المشروع التجريبي بنجاح');
   openProject(proj.id);
@@ -1678,7 +1723,7 @@ async function saveCurrentRow() {
   } else {
     delete activeProject.updates[activeRowIdx];
   }
-  await dbSaveProject(activeProject);
+  await StoreIDB.saveUpdate(activeProject.id, activeRowIdx, activeProject.updates[activeRowIdx] || null);
   closeModal('rowModal');
   renderStatusFilterChips();
   renderRows();
@@ -1688,7 +1733,7 @@ async function saveCurrentRow() {
 async function clearCurrentRowUpdate() {
   if (!confirm('مسح الحالة والملاحظة والتعديلات والصور لهذا المستفيد؟')) return;
   delete activeProject.updates[activeRowIdx];
-  await dbSaveProject(activeProject);
+  await StoreIDB.saveUpdate(activeProject.id, activeRowIdx, null);
   closeModal('rowModal');
   renderStatusFilterChips();
   renderRows();
@@ -1726,7 +1771,7 @@ async function saveStatusEditor() {
     return;
   }
   activeProject.statuses = clean;
-  await dbSaveProject(activeProject);
+  await StoreIDB.saveMeta(activeProject);
   closeModal('statusModal');
   renderStatusFilterChips();
   renderRows();
@@ -1800,9 +1845,30 @@ function addManualExportLink(blob, fileName, url) {
   box.appendChild(row);
 }
 
+// Writes only where it is safe: never inside a merged range except its first cell,
+// and never over a formula. Skipped writes are counted for the export report.
+let exportSkippedWrites = 0;
+function setCellSafe(xlRow, colNumber, value) {
+  const cell = xlRow.getCell(colNumber);
+  if (cell.type === ExcelJS.ValueType.Merge || cell.type === ExcelJS.ValueType.Formula) {
+    exportSkippedWrites++;
+    return false;
+  }
+  cell.value = value;
+  return true;
+}
+
 async function buildDataWorkbook(empName, addDate, addEmp, addPhotoCount) {
+  exportSkippedWrites = 0;
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(activeProject.originalBuffer.slice(0));
+  const original = await StoreIDB.getOriginal(activeProject.id);
+  if (!original) throw new Error('الملف الأصلي لهذا الكشف غير موجود في الجهاز');
+  await wb.xlsx.load(original.slice(0));
+  // Files saved by Arabic-locale Excel store document timestamps with Arabic-Indic digits,
+  // which Date cannot parse. ExcelJS then fails to write the file. Replace only invalid timestamps.
+  const nowStamp = new Date();
+  if (!(wb.created instanceof Date) || isNaN(wb.created)) wb.created = nowStamp;
+  if (!(wb.modified instanceof Date) || isNaN(wb.modified)) wb.modified = nowStamp;
   const ws = wb.getWorksheet(activeProject.sheetName) || wb.worksheets[0];
   const hRowIdx = activeProject.headerRow;
   const hRow = ws.getRow(hRowIdx);
@@ -1833,17 +1899,17 @@ async function buildDataWorkbook(empName, addDate, addEmp, addPhotoCount) {
 
     if (upd.edits) {
       Object.entries(upd.edits).forEach(([colStr, val]) => {
-        xlRow.getCell(parseInt(colStr, 10)).value = val;
+        setCellSafe(xlRow, parseInt(colStr, 10), val);
       });
     }
-    if (upd.status) xlRow.getCell(statusCol).value = upd.status;
-    if (upd.note) xlRow.getCell(notesCol).value = upd.note;
-    if (dateCol && upd.updatedAt) xlRow.getCell(dateCol).value = upd.updatedAt;
+    if (upd.status) setCellSafe(xlRow, statusCol, upd.status);
+    if (upd.note) setCellSafe(xlRow, notesCol, upd.note);
+    if (dateCol && upd.updatedAt) setCellSafe(xlRow, dateCol, upd.updatedAt);
     if (empCol && (upd.status || upd.note || (upd.photos && upd.photos.length))) {
-      xlRow.getCell(empCol).value = empName || '';
+      setCellSafe(xlRow, empCol, empName || '');
     }
     if (photoCntCol) {
-      xlRow.getCell(photoCntCol).value = (upd.photos && upd.photos.length) || 0;
+      setCellSafe(xlRow, photoCntCol, (upd.photos && upd.photos.length) || 0);
     }
   });
 
@@ -1909,7 +1975,7 @@ async function exportFiles(mode) {
   if (!ensureExcelJS()) return;
   const empName = document.getElementById('expEmployeeName').value.trim();
   activeProject.employeeName = empName;
-  await dbSaveProject(activeProject);
+  await StoreIDB.saveMeta(activeProject);
 
   const addDate = document.getElementById('expAddDate').checked;
   const addEmp = document.getElementById('expAddEmp').checked;
